@@ -1,4 +1,4 @@
-"""Rebuild all consumed miner libraries and the driver-OpenCL entry with clang-cl."""
+"""Rebuild the CUDA/OpenCL miner and all consumed libraries with clang-cl."""
 import argparse
 import hashlib
 import json
@@ -34,6 +34,10 @@ def build(root, jobs=4):
     native = root / 'native'
     identity = hashlib.sha256((''.join(sha(p) for p in sorted([*native.glob('*.cpp'),*native.glob('*.hpp')]))
                               + sha(root / 'scripts/ci/sources.lock.json') + sha(__file__)).encode()).hexdigest()
+    generated = output / 'generated'
+    generated.mkdir(parents=True, exist_ok=True)
+    (generated / 'brminer_build.hpp').write_text(
+        f'#pragma once\n#define BRMINER_BUILD_ID "{identity}"\n#define BRMINER_VERSION "1.1.0"\n')
     header = f'''cmake_minimum_required(VERSION 3.22)
 project(WartNodeMiner LANGUAGES C CXX)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")
@@ -54,13 +58,13 @@ add_library(univalue STATIC
     "${{connectcoin_source_SOURCE_DIR}}/src/univalue/lib/univalue_read.cpp"
     "${{connectcoin_source_SOURCE_DIR}}/src/univalue/lib/univalue_write.cpp")
 target_include_directories(univalue PUBLIC "${{connectcoin_source_SOURCE_DIR}}/src/univalue/include")
-add_library(warthog_mining STATIC src/warthog_pow.cpp src/warthog_gpu.cpp src/warthog_console.cpp)
+add_library(warthog_mining STATIC src/warthog_pow.cpp src/warthog_gpu.cpp src/warthog_cuda.cpp src/warthog_console.cpp)
 target_include_directories(warthog_mining PUBLIC src "${{connectcoin_source_SOURCE_DIR}}/src"
     "${{janusminer_source_SOURCE_DIR}}/src/shared/src"
     "${{janusminer_source_SOURCE_DIR}}/thirdparty/opencl/include" "${{CMAKE_CURRENT_BINARY_DIR}}/generated")
 target_compile_definitions(warthog_mining PRIVATE BRMINER_NATIVE_BATCH=1)
 target_link_libraries(warthog_mining PUBLIC brminer_platform connectcoin_crypto janus_verushash univalue warthog_native_batch)
-add_executable(wartnode-miner "{native.as_posix()}/miner_main.cpp" "{native.as_posix()}/miner_pipeline.cpp" "{native.as_posix()}/miner_benchmark.cpp")
+add_executable(wartnode-miner "{native.as_posix()}/miner_main.cpp" "{native.as_posix()}/miner_pipeline.cpp" "{native.as_posix()}/miner_benchmark.cpp" "{native.as_posix()}/miner_quick_calibration.cpp" src/calibration.cpp)
 target_include_directories(wartnode-miner PRIVATE src "${{CMAKE_CURRENT_BINARY_DIR}}/generated")
 target_compile_definitions(wartnode-miner PRIVATE BRMINER_NATIVE_BATCH=1 WARTNODE_MINER_BUILD_ID="{identity}")
 target_link_libraries(wartnode-miner PRIVATE warthog_mining ws2_32 advapi32)
@@ -82,6 +86,10 @@ add_test(NAME mining-budget-tests COMMAND mining-budget-tests)
 add_executable(miner-telemetry-tests "{native.as_posix()}/miner_telemetry_tests.cpp")
 target_link_libraries(miner-telemetry-tests PRIVATE warthog_mining ws2_32 advapi32)
 add_test(NAME miner-telemetry-tests COMMAND miner-telemetry-tests)
+add_executable(warthog-console-tests "{source.as_posix()}/tests/warthog_console_tests.cpp")
+target_link_libraries(warthog-console-tests PRIVATE warthog_mining ws2_32 advapi32)
+target_compile_options(warthog-console-tests PRIVATE /UNDEBUG)
+add_test(NAME warthog-console-tests COMMAND warthog-console-tests)
 '''
     (adapter / 'CMakeLists.txt').write_text(header + prefix + tail)
     subprocess.run([cmake, '-S', str(adapter), '-B', str(output), '-G', 'Ninja',
@@ -97,7 +105,7 @@ add_test(NAME miner-telemetry-tests COMMAND miner-telemetry-tests)
     if '23.1.4' not in compiler:
         raise RuntimeError('The locked clang-cl 23.1.4 compiler is required')
     result = {'schema': 1, 'compiler': compiler, 'cpu_batch': 'clang-cl AVX2/AES/PCLMUL/SSSE3 with runtime dispatch',
-              'gpu_backend': 'driver OpenCL', 'build_id': identity, 'prebuilt_libraries_used': False,
+              'gpu_backend': 'CUDA with bundled NVRTC or driver OpenCL', 'build_id': identity, 'prebuilt_libraries_used': False,
               'source_lock_sha256': sha(root / 'scripts/ci/sources.lock.json'),
               'adapter_sha256': sha(adapter / 'CMakeLists.txt'), 'libraries': inputs,
               'host_toolchain': {'cmake': subprocess.check_output([cmake, '--version'], text=True).splitlines()[0],

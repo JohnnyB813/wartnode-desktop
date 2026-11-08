@@ -1117,19 +1117,34 @@ class Window(WalletActions,MiningActions,ExplorerActions,PreferencesActions,Acti
 
     def update_devices(self):
         backend = self.backend.currentData()
-        names = self.devices.get('opencl', [])
+        selected = ('cuda' if self.devices.get('cuda') else 'opencl') if backend == 'auto' else backend
+        names = self.devices.get(selected, [])
         self.device.clear()
         for index,name in enumerate(names):
             self.device.addItem(f'GPU {index}: {name}',index)
         if not names:
-            self.device.addItem('No supported GPU found',0)
+            self.device.addItem('CUDA unavailable' if selected == 'cuda' else 'No supported GPU found',0)
+            self.device.setToolTip(self.devices.get('cuda_error','') if selected == 'cuda' else '')
+            self.mining_driver_hint.setText(
+                'CUDA is unavailable. Install a compatible NVIDIA Game Ready or Studio driver from nvidia.com/drivers, then restart Wartnode. The CUDA Toolkit is not needed.'
+                if selected == 'cuda' else
+                'No supported GPU was detected. Install a compatible graphics driver, then restart Wartnode. Mining requires a GPU and CPU.')
         elif self.preferences['gpu_device']<len(names):
             self.device.setCurrentIndex(self.preferences['gpu_device'])
+            self.device.setToolTip('')
+        else:self.device.setToolTip('')
+        if names:
+            self.mining_driver_hint.setText(
+                'Automatic is using OpenCL. CUDA requires a supported NVIDIA GPU and a compatible Game Ready or Studio driver. The CUDA Toolkit is not needed.'
+                if backend == 'auto' and selected == 'opencl' else
+                'OpenCL uses the installed graphics driver.' if selected == 'opencl' else
+                'CUDA compiler files are included. CUDA requires a supported NVIDIA GPU and a compatible Game Ready or Studio driver. First CUDA start may take a few minutes to calibrate.')
         self.start_mining.setEnabled(self.runtime.ready and not self.runtime.miner.running and not self.runtime.mining_requested and not self.mining_busy and not self.editing_mining and not (self.runtime.vanity.running and self.runtime.vanity.exclusive) and bool(names))
 
     def has_mining_gpu(self):
         backend = self.backend.currentData()
-        return bool(self.devices.get('opencl'))
+        selected = ('cuda' if self.devices.get('cuda') else 'opencl') if backend == 'auto' else backend
+        return bool(self.devices.get(selected))
 
     def clear_explorer_cache(self):
         if QMessageBox.question(self,'Clear explorer cache','Clear cached blocks? Your wallets, payment history and node data will be kept.',QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.Cancel,QMessageBox.StandardButton.Cancel)!=QMessageBox.StandardButton.Yes:return
@@ -1153,7 +1168,8 @@ class Window(WalletActions,MiningActions,ExplorerActions,PreferencesActions,Acti
             info=settings.storage_info(self.directory)
             atomic_json(Path(path),{'version':__version__,'network':'mainnet','node_state':{k:v for k,v in self.runtime.state.items() if k not in ('head','error')},
                 'miner_running':self.runtime.miner.running,'windows':windows_compatibility(),'cpu':cpu_info(),'qt':qVersion(),
-                'opencl_devices':self.devices.get('opencl',[]),'storage':{'used_bytes':info['used'],'free_bytes':info['free']},
+                'opencl_devices':self.devices.get('opencl',[]),'cuda_devices':self.devices.get('cuda',[]),
+                'storage':{'used_bytes':info['used'],'free_bytes':info['free']},
                 'updates_configured':updates.configured(updates.policy()),'installed':bool(self.installed_root)})
             self.notice.setText('Diagnostics saved. Wallet keys, passwords, addresses and transactions are not included.')
 

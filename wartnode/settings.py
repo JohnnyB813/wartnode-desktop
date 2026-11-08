@@ -15,7 +15,7 @@ PAGES = ('Overview', 'Node', 'Wallet', 'Mine', 'Explorer', 'Settings')
 DEFAULTS = {'schema': 2, 'setup_complete': False, 'chain_directory': None,
             'connection_mode': 'local', 'connection_revision': 0,
             'mining_mode': 'balanced', 'cpu_limit': 60, 'gpu_limit': 60,
-            'cpu_threads': max(1, (os.cpu_count() or 2)//2), 'gpu_device': 0,
+            'cpu_threads': max(1, (os.cpu_count() or 2)//2), 'gpu_backend': 'auto', 'gpu_device': 0,
             'payout_address': '', 'contacts': [], 'launch_at_startup': False,
             'close_to_tray': True, 'start_page': 'Overview', 'appearance': 'dark',
             'auto_lock_minutes': 15, 'hide_balances': False, 'automatic_updates': False,
@@ -53,6 +53,7 @@ def validate_settings(value):
             or len(value.get('contacts',[]))>200
             or not isinstance(value.get('payout_address',''),str)
             or type(value.get('cpu_threads',1)) is not int or not 1<=value.get('cpu_threads',1)<=4096
+            or value.get('gpu_backend','auto') not in ('auto','cuda','opencl')
             or type(value.get('gpu_device',0)) is not int or not 0<=value.get('gpu_device',0)<=63):
         raise ValueError('Invalid settings format')
     if value.get('chain_directory') is not None and (not isinstance(value['chain_directory'],str) or not Path(value['chain_directory']).is_absolute()):

@@ -3,7 +3,9 @@
 Wartnode-Desktop targets **all Windows 11 x64 client releases**, starting with
 21H2/build **22000**. The installer, portable desktop and signed metadata use the
 same minimum. Windows 10, Windows Server, ARM and 32-bit Windows are outside this
-target. Mining additionally needs a supported CPU/GPU and OpenCL driver.
+target. Mining additionally needs a supported CPU/GPU and compatible CUDA or
+OpenCL graphics driver. GeForce CUDA mining requires an installed NVIDIA Game
+Ready or Studio Driver; the CUDA Toolkit itself is not required.
 
 Support for the Windows 11 family uses dependency/API compatibility review,
 automated boundary tests and representative real systems. It does not require a

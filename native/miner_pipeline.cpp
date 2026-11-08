@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// WartNode in-house OpenCL/CPU pipeline. Derived from BRminer 87a6c85082505a0d2673a170e5fabde9a88cfbec.
+// WartNode in-house CUDA/OpenCL/CPU pipeline. Derived from BRminer 02e6c6d7d3029f083075c6508e96505a0ab6c4a5.
 // Preserves native Verus batching, adaptive candidate filtering/backpressure and full CPU candidate verification.
 #include "warthog_miner.hpp"
 
@@ -7,6 +7,8 @@
 #include "platform.hpp"
 #include "warthog_console.hpp"
 #include "warthog_gpu.hpp"
+#include "warthog_cuda.hpp"
+#include "calibration.hpp"
 #include "warthog_pow.hpp"
 #include "warthog_benchmark.hpp"
 #include "mining_budget.hpp"
@@ -719,10 +721,15 @@ public:
 #endif
 };
 
-void gpuWorker(MinerState& state, std::size_t device_index, unsigned gpu_percent) {
+void gpuWorker(MinerState& state, std::size_t device_index, unsigned gpu_percent,
+               bool use_cuda, const std::string& nvrtc_dll, std::uint32_t batch_size,
+               std::uint32_t block_size) {
     bool registered{};
     try {
-        auto opencl_miner = std::make_unique<OpenClSha256tMiner>(device_index);
+        std::unique_ptr<OpenClSha256tMiner> opencl_miner;
+        std::unique_ptr<CudaSha256tMiner> cuda_miner;
+        if (use_cuda) cuda_miner = std::make_unique<CudaSha256tMiner>(device_index, nvrtc_dll, block_size);
+        else opencl_miner = std::make_unique<OpenClSha256tMiner>(device_index);
         GpuBudgetTimer budget_timer;
 		auto last_threshold_adjustment{std::chrono::steady_clock::now()};
 		auto last_cpu_sha_hashes{state.cpu_sha256t_hashes.load(std::memory_order_relaxed)};
@@ -753,14 +760,15 @@ void gpuWorker(MinerState& state, std::size_t device_index, unsigned gpu_percent
 				if (state.stop.load(std::memory_order_relaxed)) break;
 				job = state.job;
 			}
-                        const std::uint64_t batch_size{4194304U};
 			const std::uint64_t start{state.next_nonce.fetch_add(batch_size, std::memory_order_relaxed)};
 			if (start > UINT32_MAX) continue;
 			const auto count{static_cast<std::uint32_t>(std::min<std::uint64_t>(batch_size,
 				static_cast<std::uint64_t>(UINT32_MAX) - start + 1))};
 			const auto scan_start{std::chrono::steady_clock::now()};
                         const auto threshold{state.gpu_candidate_threshold.load(std::memory_order_relaxed)};
-                        auto candidates{opencl_miner->scan(job->header, static_cast<std::uint32_t>(start), count, threshold)};
+                        auto candidates{use_cuda
+                            ? cuda_miner->scan(job->header, static_cast<std::uint32_t>(start), count, threshold)
+                            : opencl_miner->scan(job->header, static_cast<std::uint32_t>(start), count, threshold)};
             const auto scan_finished{std::chrono::steady_clock::now()};
 			if (state.benchmark && !candidates.empty()) {
 				for (const auto index : {std::size_t{0}, candidates.size() / 2, candidates.size() - 1}) {
@@ -1047,6 +1055,7 @@ std::uint32_t launchSetting(const char* name, std::uint32_t fallback) {
 } // namespace
 
 Header benchmarkFixtureHeader(std::uint64_t epoch) { return benchmarkHeader(epoch); }
+void verifyCudaBenchmarkWorkload(CudaSha256tMiner& miner) { verifyBenchmarkGpu(miner); }
 void verifyCpuBenchmarkWorkload() { verifyBenchmarkCpu(); }
 
 static int runEngine(std::string_view payout_address, std::string_view thread_setting,
@@ -1070,10 +1079,13 @@ static int runEngine(std::string_view payout_address, std::string_view thread_se
 		? std::max(1U, hardware_threads)
 		: static_cast<std::uint32_t>(brminer::parseThreadCount(thread_setting))};
     const std::string requested_backend{benchmark ? benchmark->backend : tuning.backend};
-    if (!requested_backend.empty() && requested_backend != "opencl")
-        throw std::invalid_argument("WartNode mining uses driver-provided OpenCL and CPU together.");
-    const auto gpu_devices = OpenClSha256tMiner::devices();
-    if (gpu_devices.empty()) throw std::runtime_error("No OpenCL GPU found. Install a supported graphics driver; CPU-only mining is disabled.");
+    if (requested_backend != "opencl" && requested_backend != "cuda")
+        throw std::invalid_argument("WartNode mining requires CUDA or OpenCL with CPU verification.");
+    const bool use_cuda{requested_backend == "cuda"};
+    const std::string nvrtc_dll{use_cuda ? findNvrtcDll() : std::string{}};
+    if (use_cuda && nvrtc_dll.empty()) throw std::runtime_error("Bundled CUDA compiler is unavailable.");
+    const auto gpu_devices{use_cuda ? CudaSha256tMiner::devices(nvrtc_dll) : OpenClSha256tMiner::devices()};
+    if (gpu_devices.empty()) throw std::runtime_error("No supported GPU found. Install a compatible graphics driver; CPU-only mining is disabled.");
     const std::string gpu_detection_error;
 	std::vector<std::size_t> selected_devices;
 	if (!gpu_devices.empty()) {
@@ -1082,16 +1094,32 @@ static int runEngine(std::string_view payout_address, std::string_view thread_se
 		if (index >= gpu_devices.size()) throw std::invalid_argument("Selected GPU is no longer available.");
 		selected_devices.push_back(index);
 	}
+    std::uint32_t cuda_batch_size{benchmark ? benchmark->cuda_batch_size : 4194304U};
+    std::uint32_t cuda_block_size{benchmark ? benchmark->cuda_block_size : 256U};
     double initial_candidate_fraction{benchmark ? benchmark->initial_candidate_fraction : kInitialGpuCandidateFraction};
+    if (use_cuda && !benchmark) {
+        CalibrationConstraints fixed;
+        fixed.threads = thread_count; // Never tune past the desktop's reviewed CPU limit.
+        const auto calibration{resolveCalibration(nvrtc_dll, fixed, tuning)};
+        cuda_batch_size = calibration.configuration.batch_size;
+        cuda_block_size = calibration.configuration.block_size;
+        initial_candidate_fraction = calibration.initial_candidate_fraction;
+        std::cout << calibration.message << '\n' << std::flush;
+    }
 	if (benchmark) {
 		verifyBenchmarkCpu();
 		benchmark_result->options = *benchmark;
 		benchmark_result->options.threads = thread_count;
-		benchmark_result->compiler_library.clear();
+		benchmark_result->compiler_library = nvrtc_dll;
 		for (const auto i : selected_devices) benchmark_result->gpu_names.push_back(gpu_devices[i]);
 		for (const auto i : selected_devices) {
-            OpenClSha256tMiner verifier{i};
-            verifyBenchmarkGpu(verifier);
+            if (use_cuda) {
+                CudaSha256tMiner verifier{i, nvrtc_dll, cuda_block_size};
+                verifyBenchmarkGpu(verifier);
+            } else {
+                OpenClSha256tMiner verifier{i};
+                verifyBenchmarkGpu(verifier);
+            }
 		}
 		benchmark_result->correctness_passed = true;
 	}
@@ -1114,7 +1142,7 @@ static int runEngine(std::string_view payout_address, std::string_view thread_se
 			gpu_name += gpu_devices[index];
 		}
 	}
-	const std::string backend{"OpenCL"};
+	const std::string backend{use_cuda ? "CUDA" : "OpenCL"};
 	state.console.start(backend, thread_count, benchmark_telemetry || benchmark, benchmark && benchmark->quiet);
 	const auto telemetry_session=std::to_string(std::chrono::system_clock::now().time_since_epoch().count());
 	NvidiaMonitor monitor;
@@ -1142,7 +1170,8 @@ static int runEngine(std::string_view payout_address, std::string_view thread_se
 		workers.emplace_back(miningWorker, std::ref(state), verify_gpu_candidates);
 	}
 	for (const auto i : selected_devices) {
-                workers.emplace_back(gpuWorker, std::ref(state), i, gpu_percent);
+				workers.emplace_back(gpuWorker, std::ref(state), i, gpu_percent,
+                            use_cuda, nvrtc_dll, use_cuda ? cuda_batch_size : 4194304U, cuda_block_size);
 	}
 	std::thread network;
 	if (benchmark) network = std::thread{benchmarkWorker, std::ref(state)};

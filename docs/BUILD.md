@@ -20,7 +20,9 @@ The [`build.yml`](../.github/workflows/build.yml) pipeline runs on pushes to
 `main`, pull requests and manual dispatch. It verifies input archives, builds
 official core and native regressions, rebuilds the miner's libraries with
 clang-cl, runs app/wallet/frozen/installed checks, and prepares matching Windows
-installer, portable and source archives.
+installer, portable and source archives. It stages the two hash-pinned NVIDIA
+NVRTC compiler libraries before packaging. The display driver comes from the
+user's Windows installation.
 
 Only a passing push from this repository's `main` can prepare a release request.
 Signing happens on the maintainer's Windows PC using its protected key store;
@@ -46,7 +48,9 @@ updates the current PowerShell session. The node recipe is
 `work/upstream-node-build` on Windows. On Windows, install the pinned LLVM
 toolchain with `scripts/ci/install-llvm.ps1`, then use
 `scripts/ci/enter-toolchain.ps1` to enter the C++ build environment and rebuild
-the miner. The workflow documents artifact transfer and exact commands.
+the miner. Then run `python scripts/ci/prepare_cuda_runtime.py` to stage the
+verified CUDA compiler pair. The workflow documents artifact transfer and exact
+commands.
 
 After both native components are available:
 
@@ -94,5 +98,5 @@ materializes the retained pinned source, uses the committed Cargo lockfile,
 checks formatting/tests/Clippy, and generates dependency notices and the worker
 build receipt. The worker receives public search data; wallet custody remains
 in the private signer. CI also checks the final extracted vanity package and
-queries current advisories for Python and Rust locks. OpenCL hardware checks
-remain explicit qualification, separate from hosted CPU regressions.
+queries current advisories for Python and Rust locks. CUDA and OpenCL hardware
+checks remain explicit qualification, separate from hosted CPU regressions.

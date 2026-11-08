@@ -19,9 +19,11 @@ node_source=ROOT/'work/upstream-node-build/wart-node-windows.exe'
 node_target=components/'wart-node-windows.exe'
 build=json.loads((ROOT/'provenance/node-build.json').read_text())
 assert build['source_verified'] and digest(node_source)==build['node_sha256'], 'Build the node from verified source before preparing components'
-assert build['source_lock_sha256']==digest(ROOT/'scripts/ci/sources.lock.json')
+# The miner pin can change without changing any node build input.
 assert build['recipe_sha256']==digest(ROOT/'scripts/core.Dockerfile')
 lock=json.loads((ROOT/'scripts/ci/sources.lock.json').read_text())
+core_source=next(source for source in lock['sources'] if source['name']=='upstream-core')
+assert build['source']==core_source, 'Rebuild the node after changing its source'
 assert build['patches']==lock['patches']
 for name,value in build['build_overlay'].items():assert digest(ROOT/name)==value
 miner_build=json.loads((ROOT/'provenance/miner-build.json').read_text())
@@ -31,6 +33,15 @@ assert miner_build['source_lock_sha256']==digest(ROOT/'scripts/ci/sources.lock.j
 miner_identity=hashlib.sha256((''.join(digest(p) for p in sorted([*(ROOT/'native').glob('*.cpp'),*(ROOT/'native').glob('*.hpp')]))
     +digest(ROOT/'scripts/ci/sources.lock.json')+digest(ROOT/'scripts/ci/build_miner.py')).encode()).hexdigest()
 assert miner_build['build_id']==miner_identity, 'Rebuild the miner after changing its source or build recipe'
+from scripts.ci.prepare_cuda_runtime import FILES as CUDA_FILES, LICENSE_SHA256 as CUDA_LICENSE_SHA256
+cuda_runtime=json.loads((ROOT/'provenance/cuda-runtime.json').read_text(encoding='utf-8'))
+assert cuda_runtime['driver_bundled'] is False and cuda_runtime['files'].keys()==CUDA_FILES.keys()
+assert cuda_runtime['license_sha256']==CUDA_LICENSE_SHA256
+assert digest(ROOT/'notices/NVIDIA-CUDA-Toolkit.txt')==CUDA_LICENSE_SHA256
+for name, expected in CUDA_FILES.items():
+    entry=cuda_runtime['files'][name]
+    assert entry['file']=='cuda/'+name and entry['sha256']==expected
+    assert digest(components/entry['file'])==expected
 if not node_target.exists() or digest(node_source)!=digest(node_target):
     shutil.copy2(node_source,node_target)
 
@@ -52,17 +63,18 @@ manifest = {'schema':1,'network':'mainnet','application':__version__,'components
         'sha256':digest(components/'wart-node-windows.exe')},
     'miner':{'file':'wartnode-miner.exe','repository':'https://github.com/JohnnyB813/BRminer',
         'upstream':'https://github.com/Brage321/BRminer',
-        'commit':'87a6c85082505a0d2673a170e5fabde9a88cfbec',
+        'commit':next(source['commit'] for source in lock['sources'] if source['name']=='miner'),
         'entry_point_sha256':digest(ROOT/'native/miner_main.cpp'),
         'pipeline_sha256':digest(ROOT/'native/miner_pipeline.cpp'),
         'benchmark_sha256':digest(ROOT/'native/miner_benchmark.cpp'),
         'budget_header_sha256':digest(ROOT/'native/mining_budget.hpp'),
         'telemetry_header_sha256':digest(ROOT/'native/miner_telemetry.hpp'),
-        'engine':'WartNode in-house BRminer-derived','gpu_backend':'driver OpenCL','compiler':'clang-cl',
+        'engine':'WartNode in-house BRminer-derived','gpu_backend':'CUDA with bundled NVRTC or driver OpenCL','compiler':'clang-cl',
         'source_archive_sha256':digest(ROOT/'work/miner-source.tar'),
         'source_build_libraries':'provenance/miner-link-inputs.json',
         'prebuilt_libraries_used':False,
         'sha256':digest(components/'wartnode-miner.exe')},
+    'cuda_runtime':{key:value for key,value in cuda_runtime.items() if key!='origin'},
     'wallet':{'repository':'https://github.com/JohnnyB813/wart-dapp',
         'commit':'772f55d99d066988927d82cd787ab17be5e6c8c9', 'source_archive_sha256':digest(ROOT/'work/wallet-source.tar')}
 }}

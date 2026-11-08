@@ -150,6 +150,23 @@ class ProductUITests(unittest.TestCase):
         for control in (window.cpu_limit,window.gpu_limit):
             self.assertEqual((control.minimum(),control.maximum()),(5,95))
 
+    def test_mining_backend_changes_the_available_gpu_list(self):
+        window=self.window
+        window.devices={'cuda':['CUDA GPU'], 'opencl':['OpenCL GPU']}
+        window.backend.setCurrentIndex(window.backend.findData('auto'))
+        window.update_devices()
+        self.assertIn('CUDA GPU',window.device.currentText())
+        window.backend.setCurrentIndex(window.backend.findData('opencl'))
+        self.assertIn('OpenCL GPU',window.device.currentText())
+        window.backend.setCurrentIndex(window.backend.findData('cuda'))
+        window.devices={'cuda':[], 'opencl':['OpenCL GPU'], 'cuda_error':'Driver missing'}
+        window.update_devices()
+        self.assertEqual(window.device.currentText(),'CUDA unavailable')
+        self.assertIn('Driver missing',window.device.toolTip())
+        self.assertIn('Game Ready or Studio driver',window.mining_driver_hint.text())
+        window.backend.setCurrentIndex(window.backend.findData('auto'))
+        self.assertIn('Automatic is using OpenCL',window.mining_driver_hint.text())
+
     def test_starting_mining_freezes_the_reviewed_limits_and_blocks_duplicate_start(self):
         from PySide6.QtWidgets import QMessageBox
         with patch('wartnode.ui.QMessageBox.question',return_value=QMessageBox.StandardButton.Yes),patch.object(self.window,'submit') as submit:

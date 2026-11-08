@@ -25,15 +25,17 @@ class MiningActions:
         self.stop_mining.setEnabled(running or self.runtime.mining_requested or self.mining_busy)
 
     def restore_mining_form(self):
-        fields=(self.payout,self.mining_mode,self.cpu_limit,self.gpu_limit,self.device)
+        fields=(self.payout,self.mining_mode,self.cpu_limit,self.gpu_limit,self.backend,self.device)
         for field in fields:field.blockSignals(True)
         value=self.preferences
         self.payout.setText(value['payout_address'])
         self.mining_mode.setCurrentIndex(self.mining_mode.findData(value['mining_mode']))
         self.cpu_limit.setValue(value['cpu_limit']);self.gpu_limit.setValue(value['gpu_limit'])
+        self.backend.setCurrentIndex(self.backend.findData(value['gpu_backend']))
         index=self.device.findData(value['gpu_device'])
         if index>=0:self.device.setCurrentIndex(index)
         for field in fields:field.blockSignals(False)
+        self.update_devices()
 
     def show_mining_settings(self,preset=None,payout=None):
         if self.mining_busy or self.mode_busy or self.init_busy:return
@@ -43,7 +45,7 @@ class MiningActions:
         if preset in PRESETS:
             self.mining_mode.setCurrentIndex(self.mining_mode.findData(preset))
         if payout:self.payout.setText(payout)
-        for field in (self.payout,self.mining_mode,self.cpu_limit,self.gpu_limit,self.device):field.setEnabled(True)
+        for field in (self.payout,self.mining_mode,self.cpu_limit,self.gpu_limit,self.backend,self.device):field.setEnabled(True)
         self.mining_apply.setText('Apply and restart' if self.runtime.miner.running else 'Save settings')
         self.mining_dialog_error.clear()
         self.mining_settings_dialog.show();self.mining_settings_dialog.raise_()
@@ -82,7 +84,7 @@ class MiningActions:
                 self.runtime.stop_miner('settings_change',cancel=False)
                 if was_running:
                     if self.runtime.miner.running:raise ValueError('The previous miner has not stopped')
-                preferences=settings.save(self.directory,mining_mode=mode,cpu_limit=cpu,gpu_limit=gpu,
+                preferences=settings.save(self.directory,mining_mode=mode,cpu_limit=cpu,gpu_limit=gpu,gpu_backend=backend,
                     payout_address=payout,gpu_device=device,cpu_threads=worker_threads(cpu))
                 if was_running:
                     self.runtime.start_miner(payout,worker_threads(cpu),backend,device,cpu_limit=cpu,gpu_limit=gpu,generation=generation)

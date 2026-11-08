@@ -3,6 +3,7 @@
 #include "warthog_miner.hpp"
 #include "warthog_benchmark.hpp"
 #include "warthog_gpu.hpp"
+#include "warthog_cuda.hpp"
 #include "platform.hpp"
 #include "mining_budget.hpp"
 #include <univalue.h>
@@ -18,22 +19,30 @@ int main(int argc, char** argv) {
     try {
         std::string payout, backend{"opencl"}, threads{"1"}, profile;
         unsigned port = 19456, device = 0, duration = 5, gpu_limit = 50;
-        bool benchmark = false;
+        bool benchmark = false, automatic_tuning = true, retune = false;
         for (int i = 1; i < argc; ++i) {
             const std::string option = argv[i];
             if (option == "--benchmark") { benchmark = true; continue; }
+            if (option == "--no-autotune") { automatic_tuning = false; continue; }
+            if (option == "--retune") { retune = true; continue; }
             if (option == "--devices") {
-                UniValue result{UniValue::VOBJ}, opencl{UniValue::VARR};
+                UniValue result{UniValue::VOBJ}, opencl{UniValue::VARR}, cuda{UniValue::VARR};
                 result.pushKV("cpu", brminer::cpuDescription());
                 try {
                     for (const auto& name : brminer::warthog::OpenClSha256tMiner::devices()) opencl.push_back(UniValue{name});
                 } catch (const std::exception&) {}
+                try {
+                    const auto compiler = brminer::warthog::findNvrtcDll();
+                    if (compiler.empty()) throw std::runtime_error("Bundled CUDA compiler is unavailable");
+                    for (const auto& name : brminer::warthog::CudaSha256tMiner::devices(compiler)) cuda.push_back(UniValue{name});
+                } catch (const std::exception& error) { result.pushKV("cuda_error", error.what()); }
                 result.pushKV("opencl",opencl);
+                result.pushKV("cuda",cuda);
                 std::cout << result.write() << '\n';
                 return 0;
             }
             if (option == "--version") {
-                std::cout << "WartNode in-house miner 0.2.0 / clang-cl / driver OpenCL + CPU / BRminer-derived\n";
+                std::cout << "WartNode in-house miner / clang-cl / CUDA or OpenCL + CPU / BRminer-derived\n";
                 return 0;
             }
             if (i + 1 == argc) throw std::invalid_argument("Missing option value");
@@ -67,16 +76,24 @@ int main(int argc, char** argv) {
         }
         if (!benchmark && (payout.size() != 48 || payout.find_first_not_of("0123456789abcdefABCDEF") != std::string::npos))
             throw std::invalid_argument("A valid Warthog payout address is required");
-        if (backend != "opencl")
+        if (backend != "opencl" && backend != "cuda")
             throw std::invalid_argument("Unsupported mining backend");
         bool has_gpu = false;
-        try { has_gpu = device < brminer::warthog::OpenClSha256tMiner::devices().size(); }
+        try {
+            if (backend == "cuda") {
+                const auto compiler = brminer::warthog::findNvrtcDll();
+                has_gpu = !compiler.empty() && device < brminer::warthog::CudaSha256tMiner::devices(compiler).size();
+            } else has_gpu = device < brminer::warthog::OpenClSha256tMiner::devices().size();
+        }
         catch (const std::exception&) {}
         if (!has_gpu) throw std::invalid_argument("Warthog mining requires a supported GPU and CPU together");
         brminer::warthog::TuningControls tuning;
         tuning.backend = backend;
         tuning.profile_directory = profile;
+        tuning.automatic_tuning = automatic_tuning;
+        tuning.retune = retune;
         _putenv_s("WARTNODE_DEVICE_INDEX",std::to_string(device).c_str());
+        _putenv_s("WARTNODE_GPU_LIMIT",std::to_string(gpu_limit).c_str());
         _putenv_s("BRMINER_BENCHMARK_TELEMETRY","1");
         if (benchmark) {
             brminer::warthog::BenchmarkOptions options;

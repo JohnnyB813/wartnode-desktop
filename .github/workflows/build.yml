@@ -72,6 +72,8 @@ jobs:
         run: ./scripts/ci/install-llvm.ps1
       - name: Rebuild all miner libraries and run CPU proof regressions
         run: ./scripts/ci/enter-toolchain.ps1
+      - name: Stage hash-pinned CUDA compiler libraries
+        run: python scripts/ci/prepare_cuda_runtime.py
       - name: Build pinned public-only vanity worker
         env:
           RUSTUP_TOOLCHAIN: 1.99.0

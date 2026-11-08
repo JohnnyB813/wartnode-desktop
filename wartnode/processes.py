@@ -449,14 +449,16 @@ class Runtime:
         if type(threads) is not int or not 1 <= threads <= (os.cpu_count() or 1):
             raise ValueError("Invalid CPU thread count")
         threads=min(threads,worker_threads(cpu_limit))
-        if backend != 'opencl':
+        if backend not in ('auto','cuda','opencl'):
             raise ValueError("Invalid mining backend")
         if type(device) is not int or not 0 <= device <= 63:
             raise ValueError('Invalid GPU device index')
         hardware = self.detect_devices()
-        available = hardware.get('opencl',[])
+        actual_backend = ('cuda' if hardware.get('cuda') else 'opencl') if backend == 'auto' else backend
+        available = hardware.get(actual_backend,[])
         if not available or device >= len(available):
-            raise ValueError('Mining requires a supported GPU and CPU.')
+            detail = hardware.get('cuda_error') if actual_backend == 'cuda' else None
+            raise ValueError('Mining requires a supported GPU and CPU.' + (f' CUDA: {detail}' if detail else ''))
         if time.monotonic()-self.checked>10:
             self.probe()
             if not self.ready:raise MiningNotReady('Wait for the mainnet node to sync and connect before starting mining.')
@@ -465,9 +467,9 @@ class Runtime:
             if automatic and self._mining_editing:raise MiningNotReady('Finish reviewing mining settings before resuming.')
             self.miner.metrics = {}
             self.miner.start([verified_component("miner"), "--payout", payout, "--threads", str(threads),
-                "--backend", backend, "--device", str(device), "--port", str(self.STRATUM_PORT),
+                "--backend", actual_backend, "--device", str(device), "--port", str(self.STRATUM_PORT),
                 "--gpu-limit",str(gpu_limit),
-                "--profile-dir", f"mining-profiles/{backend}-{device}"], self.directory,cpu_limit=cpu_limit)
+                "--profile-dir", f"mining-profiles/{actual_backend}-{device}-gpu{gpu_limit}"], self.directory,cpu_limit=cpu_limit)
             self._mining_request=(payout,threads,backend,device,cpu_limit,gpu_limit)
             self._mining_waiting=False
             self._mining_unready_since=None

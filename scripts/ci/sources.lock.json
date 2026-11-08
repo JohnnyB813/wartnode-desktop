@@ -14,10 +14,10 @@
     {
       "name": "miner",
       "repository": "https://github.com/JohnnyB813/BRminer",
-      "commit": "87a6c85082505a0d2673a170e5fabde9a88cfbec",
+      "commit": "02e6c6d7d3029f083075c6508e96505a0ab6c4a5",
       "archive": "vendor/sources/miner.tar.gz",
-      "sha256": "a59bcc497e402eb3eb98316c3e58b633b767a1801232c7534f8ddf2949141ea4",
-      "tar_sha256": "aa3a234e7a4d7c5d6294cd1da88541a14c1476ec56266469f3fe8b766d32f9eb",
+      "sha256": "3a7f81c7172af6756178f6629ebe2b5bfba9d1ecab90b399edb57479e3d8ae88",
+      "tar_sha256": "9580018b394862f6a23ea3e8dd33bb36c66bbbb6ac32ac0794767e2d107c8043",
       "directory": "vendor/brminer",
       "tar_output": "work/miner-source.tar"
     },

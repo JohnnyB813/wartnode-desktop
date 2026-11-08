@@ -39,13 +39,32 @@ class MiningPolicyTests(unittest.TestCase):
         from test_payment_transport import OWNER
         with tempfile.TemporaryDirectory() as directory:
             runtime=Runtime(data_root(directory));runtime.ready=True;runtime.checked=time.monotonic()
-            with patch.object(runtime,'probe'),patch.object(runtime,'detect_devices',return_value={'opencl':['GPU']}),patch.object(runtime.miner,'start') as start:
+            with patch.object(runtime,'probe'),patch.object(runtime,'detect_devices',return_value={'opencl':['GPU']}),patch('wartnode.processes.verified_component',return_value='miner.exe'),patch.object(runtime.miner,'start') as start:
                 runtime.start_miner(OWNER,os.cpu_count() or 1,'opencl',cpu_limit=20,gpu_limit=80)
             args,kwargs=start.call_args
             command=list(map(str,args[0]))
             self.assertEqual(command[command.index('--gpu-limit')+1],'80')
             self.assertEqual(command[command.index('--threads')+1],str(mining.worker_threads(20)))
             self.assertEqual(kwargs['cpu_limit'],20)
+    def test_auto_backend_prefers_cuda_and_uses_opencl_when_cuda_is_unavailable(self):
+        from test_payment_transport import OWNER
+        for hardware,expected in (({'cuda':['NVIDIA'], 'opencl':['NVIDIA']},'cuda'),
+                                  ({'cuda':[], 'opencl':['AMD'], 'cuda_error':'No NVIDIA driver'},'opencl')):
+            with self.subTest(expected=expected),tempfile.TemporaryDirectory() as directory:
+                runtime=Runtime(data_root(directory));runtime.ready=True;runtime.checked=time.monotonic()
+                with patch.object(runtime,'probe'),patch.object(runtime,'detect_devices',return_value=hardware),patch('wartnode.processes.verified_component',return_value='miner.exe'),patch.object(runtime.miner,'start') as start:
+                    runtime.start_miner(OWNER,2,'auto',cpu_limit=50,gpu_limit=60)
+                command=list(map(str,start.call_args.args[0]))
+                self.assertEqual(command[command.index('--backend')+1],expected)
+                self.assertIn(f'mining-profiles/{expected}-0-gpu60',command)
+                self.assertEqual(runtime._mining_request[2],'auto')
+    def test_saved_backend_is_validated(self):
+        with tempfile.TemporaryDirectory() as directory:
+            self.assertEqual(settings.load(directory)['gpu_backend'],'auto')
+            for backend in ('cuda','opencl','auto'):
+                self.assertEqual(settings.save(directory,gpu_backend=backend)['gpu_backend'],backend)
+            with self.assertRaises(ValueError):settings.save(directory,gpu_backend='cpu')
+            self.assertEqual(settings.load(directory)['gpu_backend'],'auto')
     def test_windows_refusal_never_leaves_an_uncapped_miner_running(self):
         if os.name!='nt':self.skipTest('Windows job API')
         process=Mock();kernel=Mock();kernel.CreateJobObjectW.return_value=123

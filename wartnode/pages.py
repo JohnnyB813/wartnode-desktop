@@ -187,7 +187,7 @@ def build_mine(self):
     self.mining_payout_summary=label('Payout: Choose an address',muted=True)
     page.addWidget(self.mining_payout_summary)
     self.miner_panels={key:MetricPanel(title,'—',detail) for key,title,detail in (
-        ('janus','Janus hashrate','Combined mining performance'),('gpu','GPU SHA','Selected OpenCL GPU'),
+        ('janus','Janus hashrate','Combined mining performance'),('gpu','GPU SHA','Selected GPU'),
         ('cpu','CPU Verus','CPU mining stage'))}
     page.addWidget(FlowGrid(self.miner_panels.values(),columns=3,minimum=210))
     chart=QFrame();chart.setObjectName('panel');body=QVBoxLayout(chart)
@@ -223,10 +223,16 @@ def build_mine(self):
         control.setAccessibleName(title);form.addRow(title,control)
     self.mining_mode.currentIndexChanged.connect(self.change_mining_mode)
     self.cpu_limit.valueChanged.connect(self.change_mining_limits);self.gpu_limit.valueChanged.connect(self.change_mining_limits)
-    self.backend=QComboBox();self.backend.addItem('GPU + CPU (OpenCL)','opencl');form.addRow('Hardware',self.backend)
+    self.backend=QComboBox();self.backend.setAccessibleName('Mining backend')
+    for title,key in [('Automatic (CUDA preferred)','auto'),('GPU + CPU (CUDA)','cuda'),('GPU + CPU (OpenCL)','opencl')]:
+        self.backend.addItem(title,key)
+    form.addRow('Hardware',self.backend)
     self.device=QComboBox();self.device.addItem('Detecting GPUs…',0);self.device.setAccessibleName('GPU')
+    self.backend.currentIndexChanged.connect(self.update_devices)
     form.addRow('GPU',self.device);body.addLayout(form)
-    body.addWidget(label('Limits are ceilings for this miner. Actual use may be lower. OpenCL uses your installed graphics driver.',muted=True))
+    self.mining_driver_hint=label('CUDA compiler files are included. CUDA requires a supported NVIDIA GPU and a compatible Game Ready or Studio driver. Automatic uses OpenCL when CUDA is unavailable and an OpenCL GPU is detected. First CUDA start may take a few minutes to calibrate.',muted=True)
+    self.mining_driver_hint.setAccessibleName('Mining driver guidance')
+    body.addWidget(self.mining_driver_hint)
     self.mining_dialog_error=label('');body.addWidget(self.mining_dialog_error)
     actions=QHBoxLayout();actions.addStretch()
     actions.addWidget(button('Cancel',self.mining_settings_dialog.reject))

@@ -1,12 +1,10 @@
 # Wartnode-Desktop
 
-The [**0.6.0-beta.2 release**](https://github.com/Wartnode/wartnode-desktop/releases/tag/v0.6.0-beta.2) adds password-confirmed private-key
-reveal and copy in Wallet, and fixes wallet locking on RDP disconnect. See the
-[feature and upgrade notes](docs/RELEASE_0_6_0_BETA_2.md).
+The [**0.7.0-beta.1 release**](https://github.com/Wartnode/wartnode-desktop/releases/tag/v0.7.0-beta.1) adds CUDA mining with automatic OpenCL fallback and first-start calibration. See the [feature and upgrade notes](docs/RELEASE_0_7_0_BETA_1.md).
 
 A Warthog wallet, explorer, full node and solo miner for Windows 11.
 
-[Download the beta](https://github.com/Wartnode/wartnode-desktop/releases/tag/v0.6.0-beta.2) · [Screenshots](docs/SCREENSHOTS.md) · [User guide](docs/MVP_GUIDE.md) · [Build from source](docs/BUILD.md) · [Report an issue](https://github.com/Wartnode/wartnode-desktop/issues/new/choose)
+[Download the beta](https://github.com/Wartnode/wartnode-desktop/releases/tag/v0.7.0-beta.1) · [Screenshots](docs/SCREENSHOTS.md) · [User guide](docs/MVP_GUIDE.md) · [Build from source](docs/BUILD.md) · [Report an issue](https://github.com/Wartnode/wartnode-desktop/issues/new/choose)
 
 Wartnode-Desktop supports two connection modes. **Lite wallet** connects to
 `mainnet.wartnode.com` without downloading the blockchain. **Full node** stores
@@ -18,9 +16,10 @@ node nor a miner.
 
 - Windows 11 x64, starting with 21H2/build 22000. All Windows 11 feature releases are targeted; see [compatibility and tested coverage](docs/WINDOWS_COMPATIBILITY.md).
 - An internet connection for synchronization and live wallet/explorer data.
-- For solo mining: a supported CPU and GPU together, with an OpenCL-capable
-  graphics driver. Python, Git, Docker and the CUDA Toolkit are not required to
-  use the packaged application.
+- For solo mining: a supported CPU and GPU together, with a compatible CUDA or
+  OpenCL graphics driver. GeForce CUDA mining needs an installed NVIDIA Game
+  Ready or Studio Driver. Python, Git, Docker and the CUDA Toolkit are not
+  required to use the packaged application.
 - For Full node mode: enough local disk space for the growing blockchain.
   Lite mode does not store a local chain database.
 
@@ -32,9 +31,9 @@ Download files from this repository's [Releases page](https://github.com/Wartnod
 
 | Download | Use |
 | --- | --- |
-| `Wartnode-Desktop-0.6.0-beta.2-windows-x64-setup.exe` | Per-user installation with a Start menu shortcut. |
-| `Wartnode-Desktop-0.6.0-beta.2-windows-x64.zip` | Portable application; extract the complete folder and run `WartNode.exe`. |
-| `Wartnode-Desktop-0.6.0-beta.2-source.zip` | Matching application source, locked upstream inputs and build recipes. |
+| `Wartnode-Desktop-0.7.0-beta.1-windows-x64-setup.exe` | Per-user installation with a Start menu shortcut. |
+| `Wartnode-Desktop-0.7.0-beta.1-windows-x64.zip` | Portable application; extract the complete folder and run `WartNode.exe`. |
+| `Wartnode-Desktop-0.7.0-beta.1-source.zip` | Matching application source, locked upstream inputs and build recipes. |
 | `SHA256SUMS` and signed manifests | Download integrity and project-signature verification. |
 
 1. Download the installer and review the [verification instructions](docs/RELEASE_SIGNING.md).
@@ -154,9 +153,17 @@ or wallet databases in an issue report.
 ## Solo mining
 
 Solo mining requires Full node mode and a ready managed local node. Select your
-payout address and GPU in the **Mine → Settings** popup, choose a resource mode, then select
+payout address and mining backend in the **Mine → Settings** popup, choose a GPU and resource mode, then select
 **Start mining**. Mining uses the CPU and GPU together; there is no CPU-only
 mode, pool option or developer-fee redirection.
+
+**Automatic** chooses CUDA when a supported NVIDIA GPU and driver are available;
+otherwise it uses an available OpenCL GPU. The bundle includes the CUDA compiler
+libraries, while the display driver stays installed on Windows. A compatible
+NVIDIA [Game Ready or Studio Driver](https://www.nvidia.com/en-us/drivers/)
+enables CUDA on supported GeForce GPUs. The first CUDA start calibrates the
+selected hardware and may take a few minutes. A machine without a supported
+CUDA or OpenCL GPU cannot mine.
 
 | Mode | CPU limit | GPU activity limit |
 | --- | --- | --- |
@@ -210,7 +217,7 @@ and the [user guide](docs/MVP_GUIDE.md) before changing versions.
 
 This is a public beta, not a stable-release certification. Extended physical
 GPU/driver testing, the remaining Windows/accessibility matrix and the 72-hour
-integrated soak were deferred for this beta. See [beta notes](docs/BETA.md) for
+integrated soak were deferred for this beta. See [beta notes](docs/RELEASE_0_7_0_BETA_1.md) for
 the tested scope and known limitations.
 
 ## Development and contributions
@@ -228,6 +235,6 @@ reproduction steps and redacted diagnostics from **Settings → About**.
 
 Wartnode-Desktop is licensed under [GPL-3.0-or-later](LICENSE). It uses pinned
 official [Warthog core](https://github.com/warthog-network/core), local wallet
-primitives and an in-house clang-cl/OpenCL miner derived from BRminer. Component
+primitives and an in-house clang-cl CUDA/OpenCL miner derived from BRminer. Component
 and dependency notices are retained in [`notices`](notices). Matching source and
 third-party source access are described in [SOURCE_ACCESS.md](docs/SOURCE_ACCESS.md).

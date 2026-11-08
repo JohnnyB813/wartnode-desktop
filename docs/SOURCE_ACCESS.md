@@ -42,14 +42,18 @@ the unmodified Qt/PySide/Shiboken modules and interpreter:
 The Qt archives retain upstream build files and their third-party sources.
 PySide's source includes its build configuration and binding generator. The
 application uses the GPL distribution option for its dynamically linked Qt
-modules; the libraries remain separately replaceable. It ships no BzMiner,
-CUDA Toolkit or NVRTC binary.
+modules; the libraries remain separately replaceable. It ships no BzMiner.
+The bundle contains NVIDIA's NVRTC 13.4.92 compiler and matching builtins DLL
+from CUDA Toolkit 13.4.3. Their official archive URL, SHA-256 hashes and
+license notice are recorded in `scripts/ci/prepare_cuda_runtime.py`,
+`components/manifest.json` and `notices/NVIDIA-CUDA-Toolkit.txt`. The system
+display driver is not redistributed.
 
 Qt's unmodified Windows software OpenGL fallback (`opengl32sw.dll`) carries
 [Mesa llvmpipe](https://doc.qt.io/qt-6/qt-attribution-llvmpipe.html) and
 [LLVM attributions](https://doc.qt.io/qt-6/qt-attribution-llvm.html), retained in
-`notices`. This graphics fallback is distinct from the miner's driver OpenCL
-backend. Native compiler/toolchain inputs are pinned separately in
+`notices`. This graphics fallback is distinct from the miner's CUDA and OpenCL
+backends. Native compiler/toolchain inputs are pinned separately in
 `scripts/ci/toolchains.lock.json`.
 
 License and copyright texts accompany the package in `notices`, including

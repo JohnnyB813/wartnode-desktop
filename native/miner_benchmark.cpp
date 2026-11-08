@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Driver-only benchmark reporting for the BRminer-derived WartNode engine.
+// Benchmark reporting for the BRminer-derived WartNode engine.
 #include "warthog_benchmark.hpp"
 #include "platform.hpp"
+#include "brminer_build.hpp"
 #include <univalue.h>
 #include <cmath>
 #include <numeric>
@@ -33,7 +34,7 @@ void summarizeBenchmark(BenchmarkResult& result) {
 std::string benchmarkJson(const BenchmarkResult& result) {
     UniValue json{UniValue::VOBJ};
     json.pushKV("schema","wartnode.benchmark.v1");
-    json.pushKV("miner_version","0.2.0");
+    json.pushKV("miner_version",BRMINER_VERSION);
     json.pushKV("build_id",result.build_id);
     json.pushKV("compiler","clang-cl");
     json.pushKV("backend",result.backend);

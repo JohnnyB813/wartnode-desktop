@@ -1,5 +1,8 @@
 # 0.6.0-beta.2: private keys in Wallet
 
+This page records the previous beta. See the [0.7.0-beta.1 notes](RELEASE_0_7_0_BETA_1.md)
+for the current release.
+
 [Published prerelease](https://github.com/Wartnode/wartnode-desktop/releases/tag/v0.6.0-beta.2) · 2026-11-06T20:47:59Z
 
 ## Per-address private keys

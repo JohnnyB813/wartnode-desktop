@@ -19,3 +19,4 @@
 *.tar.gz binary
 # Preserve upstream license and copyright notice bytes.
 notices/** -text
+notices/NVIDIA-CUDA-Toolkit.txt text eol=lf whitespace=-trailing-space

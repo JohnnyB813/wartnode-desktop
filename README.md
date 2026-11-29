@@ -1,12 +1,12 @@
 # Wartnode-Desktop
 
-**0.7.0-beta.2 is the current source candidate.** Full node mode uses Warthog mainnet core 0.8.22. When header validation resumes, the node now uses the timestamps leading up to the height being checked. [Upstream release](https://github.com/warthog-network/core/releases/tag/0.8.22)
+**0.7.0-beta.2** includes Warthog mainnet core 0.8.22. When header validation resumes, the node now uses the timestamps leading up to the height being checked. [Upstream release](https://github.com/warthog-network/core/releases/tag/0.8.22)
 
 The [**0.7.0-beta.1 release**](https://github.com/JohnnyB813/wartnode-desktop/releases/tag/v0.7.0-beta.1) adds CUDA mining with automatic OpenCL fallback and first-start calibration. See the [feature and upgrade notes](docs/RELEASE_0_7_0_BETA_1.md).
 
 A Warthog wallet, explorer, full node and solo miner for Windows 11.
 
-[Download the beta](https://github.com/JohnnyB813/wartnode-desktop/releases/tag/v0.7.0-beta.1) · [Screenshots](docs/SCREENSHOTS.md) · [User guide](docs/MVP_GUIDE.md) · [Build from source](docs/BUILD.md) · [Report an issue](https://github.com/Wartnode/wartnode-desktop/issues/new/choose)
+[Download and verify the beta](https://github.com/JohnnyB813/wartnode-desktop/releases/tag/v0.7.0-beta.2) · [Screenshots](docs/SCREENSHOTS.md) · [User guide](docs/MVP_GUIDE.md) · [Build from source](docs/BUILD.md) · [Report an issue](https://github.com/Wartnode/wartnode-desktop/issues/new/choose)
 
 Wartnode-Desktop supports two connection modes. **Lite wallet** connects to
 `mainnet.wartnode.com` without downloading the blockchain. **Full node** stores

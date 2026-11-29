@@ -46,8 +46,8 @@ if not node_target.exists() or digest(node_source)!=digest(node_target):
     shutil.copy2(node_source,node_target)
 
 manifest = {'schema':1,'network':'mainnet','application':__version__,'components':{
-    'node':{'file':'wart-node-windows.exe','repository':'https://github.com/warthog-network/core',
-        'commit':'f7b9dfcd4b9dfc088894c354bf9f2eacea5e19d2','branch':'master',
+    'node':{'file':'wart-node-windows.exe','repository':core_source['repository'],
+        'commit':core_source['commit'],'branch':'master',
         'admission_fee_policy':'owner-selected managed-node minimum; upstream --minfee option',
         'minimum_fee_wart':NODE_MINIMUM_FEE,'minimum_fee_e8':TRANSACTION_FEE_E8,
         'patches':[

@@ -17,6 +17,9 @@ from wartnode.settings import chain_directory,load
 
 
 def main():
+    with (ROOT / 'scripts/ci/sources.lock.json').open(encoding='utf-8') as stream:
+        sources = json.load(stream)['sources']
+    expected_commit = next(source['commit'] for source in sources if source['name'] == 'upstream-core')
     with tempfile.TemporaryDirectory(prefix='storage-node-',dir=ROOT/'work') as temporary:
         base=Path(temporary)
         profile=data_root(base/'钱包 Wallet data')
@@ -43,6 +46,10 @@ def main():
                     if time.monotonic()>deadline:raise RuntimeError('The node did not start from custom storage')
                     time.sleep(.1)
                 client=NodeRPC(deadline=time.monotonic()+10)
+                version = client.request('/tools/version')
+                assert version['commit'] == expected_commit, (
+                    f"Running node reports {version['commit']}, expected {expected_commit}"
+                )
                 head=client.head()
                 NodeHistory(client,target/'chain.db3').anchor()
                 assert runtime.node.cwd==target.resolve()
@@ -53,7 +60,7 @@ def main():
                     assert connection.execute('PRAGMA quick_check').fetchone()[0]=='ok'
                 assert not (profile/'node/chain.db3').exists()
                 assert updates.sha(profile/'wallet.db')==wallet_hash
-                observations.append({'custom_folder':name,'height':head['height'],'mainnet_verified':True,
+                observations.append({'custom_folder':name,'height':head['height'],'node_version':version,'mainnet_verified':True,
                                      'graceful_stop':True,'database_integrity':'ok','wallet_unchanged':True})
             archive=Path(runtime.archive_chain())
             assert (archive/'chain.db3').is_file()
@@ -62,7 +69,9 @@ def main():
             record={'all_passed':True,'application':__version__,'observations':observations,
                     'custom_storage_resync_preserves_wallet':True,'mining_started':False,'funds_used':False,
                     'live_chain_submission':False,'additional_block_discovery_required':False}
-            (ROOT/'evidence/ci/storage-node.json').write_text(json.dumps(record,indent=2)+'\n',encoding='utf-8')
+            report = ROOT / 'evidence/ci/storage-node.json'
+            report.parent.mkdir(parents=True, exist_ok=True)
+            report.write_text(json.dumps(record, indent=2) + '\n', encoding='utf-8')
             print(json.dumps(record,indent=2))
         finally:runtime.shutdown()
 

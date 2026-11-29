@@ -24,8 +24,9 @@ if __name__ == '__main__':
         source = Path(temporary) / 'source'
         shutil.copytree(ROOT / item['directory'], source)
         prepare(ROOT, source, originals)
-        subprocess.run(['docker', 'build', '--file', str(ROOT / 'scripts/core.Dockerfile'), '--build-arg',
-                        'BUILD_JOBS=' + os.environ.get('WARTNODE_BUILD_JOBS', '2'),
+        subprocess.run(['docker', 'build', '--file', str(ROOT / 'scripts/core.Dockerfile'),
+                        '--build-arg', 'WARTHOG_COMMIT=' + item['commit'],
+                        '--build-arg', 'BUILD_JOBS=' + os.environ.get('WARTNODE_BUILD_JOBS', '2'),
                         '--output', 'type=local,dest=work/upstream-node-build', str(source)], cwd=ROOT, check=True)
     output = ROOT / 'work/upstream-node-build'
     overlay_files = ['native/core_shutdown_regression.cpp', 'native/core.manifest', 'native/core.rc',

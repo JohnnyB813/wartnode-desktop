@@ -4,10 +4,10 @@
     {
       "name": "upstream-core",
       "repository": "https://github.com/warthog-network/core",
-      "commit": "f7b9dfcd4b9dfc088894c354bf9f2eacea5e19d2",
+      "commit": "731f26d209d05dff529db08fb0d5a07cd49a279b",
       "archive": "vendor/sources/upstream-core.tar.gz",
-      "sha256": "cb49e52db8b92cdfc325d41c302522b14a75ac12dcac71ba4f898a2cd5deae63",
-      "tar_sha256": "c0c8dca8b17f719dd5c4fac572ba9fee495772bce28da14f4cb657284d58b356",
+      "sha256": "43b97953b64df3e996967538c273747a3b5bd79a540a58713c7dab5b207b9cc0",
+      "tar_sha256": "c088f49bbde61cd7b6e3bb10d3e084a42b9480f31ce9b51c3928d5bdfef76074",
       "directory": "vendor/upstream-core",
       "tar_output": "work/upstream-core-source.tar"
     },

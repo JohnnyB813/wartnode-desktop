@@ -6,7 +6,7 @@ the hosted runner is a build environment, not Windows 11 certification.
 
 ## Inputs
 
-- `scripts/ci/sources.lock.json` pins upstream source archives and patches.
+- `scripts/ci/sources.lock.json` pins upstream source archives and patches. The Windows node embeds the same core commit that the component manifest records. The storage test checks that the running node reports that commit over RPC.
 - `vendor/sources` contains the exact compressed source inputs needed by the
   build, including wallet and mining dependencies. No private repository access
   is needed to materialize these inputs.
@@ -35,7 +35,7 @@ PowerShell 7, Git, the Visual Studio C++ build tools and Windows SDK, and a Linu
 container/runner for the node cross-build. Follow the workflow's exact order:
 
 ```powershell
-git clone https://github.com/Wartnode/wartnode-desktop.git
+git clone https://github.com/JohnnyB813/wartnode-desktop.git
 cd wartnode-desktop
 ./scripts/ci/bootstrap-python.ps1
 python scripts/ci/bootstrap.py
